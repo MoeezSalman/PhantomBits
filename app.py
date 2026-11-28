@@ -426,6 +426,40 @@ section[data-testid="stSidebar"] .stButton { margin-bottom: .3rem; }
     border-color: #0d6b64 !important;
 }
 
+/* Email confirmation */
+.pb-sent {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: .9rem;
+    padding: 1rem;
+    border-radius: 14px;
+    background: #effaf3;
+    color: #14532d;
+    font-size: .95rem;
+    line-height: 1.6;
+    white-space: nowrap;
+    overflow-x: auto;
+}
+
+.pb-nowrap {
+    font-weight: 700;
+}
+
+.pb-fail {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: .9rem;
+    padding: 1rem;
+    border-radius: 14px;
+    background: #fef2f2;
+    color: #7f1d1d;
+    font-size: .95rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
 </style>
 """
 st.markdown(NAV_CSS, unsafe_allow_html=True)
@@ -676,73 +710,120 @@ elif page == "Encode Message":
             with col_b:
                 st.image(result["stego"], caption="Stego image", use_container_width=True)
 
-            st.download_button(
-                label="Download stego image",
-                data=result["png_bytes"],
-                file_name="phantom_stego.png",
-                mime="image/png",
-                use_container_width=True,
-            )
+            # ---------- Download + Send buttons ----------
+            download_col, email_col = st.columns(2, gap="small")
+
+            with download_col:
+                st.download_button(
+                    label="Download stego image",
+                    data=result["png_bytes"],
+                    file_name="phantom_stego.png",
+                    mime="image/png",
+                    use_container_width=True,
+                )
+
+            with email_col:
+                if st.button(
+                    "Email to recipient",
+                    use_container_width=True,
+                    type="primary",
+                    key="email_to_recipient_button",
+                ):
+                    st.session_state.show_email_dialog = True
 
             # ---------- Send via Email ----------
-            st.markdown("---")
-            st.markdown("### Send the stego image + encrypted password")
-
-            if st.button("✉️ Email to recipient", use_container_width=True, type="primary"):
-                st.session_state.show_email_dialog = True
-
+            
             @st.dialog("Send via Email")
             def email_dialog():
                 default_email = result.get("recipient_gmail", "")
+
                 st.markdown(
-                    "The stego image and the **encrypted password** will be sent to the selected user."
+                    "The stego image and the encrypted password will be sent to the selected user."
                 )
+
                 receiver_email = st.text_input(
                     "Recipient Gmail",
                     value=default_email,
                     placeholder="friend@gmail.com",
+                    key="email_dialog_recipient_gmail",
                 )
 
+                sent_to = None
+                error_msg = None
+
                 col_send, col_cancel = st.columns(2)
+
                 with col_send:
-                    if st.button("Send Image", type="primary", use_container_width=True):
+                    if st.button(
+                        "Send Image",
+                        type="primary",
+                        use_container_width=True,
+                        key="email_dialog_send_image",
+                    ):
                         if not receiver_email or "@" not in receiver_email:
-                            st.error("Please enter a valid email address.")
+                            error_msg = "Please enter a valid email address."
                         else:
                             try:
-                                msg = MIMEMultipart()
-                                msg["From"] = GMAIL_USER
-                                msg["To"] = receiver_email
-                                msg["Subject"] = "PhantomBits – Stego Image + Encrypted Password"
+                                with st.spinner("Sending image and encrypted password..."):
+                                    msg = MIMEMultipart()
+                                    msg["From"] = GMAIL_USER
+                                    msg["To"] = receiver_email
+                                    msg["Subject"] = "PhantomBits – Stego Image + Encrypted Password"
 
-                                body = (
-                                    "Hello,\n\n"
-                                    "I've encoded a secret message inside the attached image using PhantomBits.\n\n"
-                                    "ENCRYPTED PASSWORD (copy this and paste it on the Decode page):\n"
-                                    f"{result.get('encrypted_password_b64', '')}\n\n"
-                                    "On the Decode page:\n"
-                                    "1. Upload this image\n"
-                                    "2. Upload / paste your private key\n"
-                                    "3. Paste the encrypted password above\n"
-                                    "4. Click Extract & decrypt\n\n"
-                                    "— Sent from PhantomBits"
-                                )
-                                msg.attach(MIMEText(body, "plain"))
+                                    body = (
+                                        "Hello,\n\n"
+                                        "I've encoded a secret message inside the attached image using PhantomBits.\n\n"
+                                        "ENCRYPTED PASSWORD (copy this and paste it on the Decode page):\n"
+                                        f"{result.get('encrypted_password_b64', '')}\n\n"
+                                        "On the Decode page:\n"
+                                        "1. Upload this image\n"
+                                        "2. Upload / paste your private key\n"
+                                        "3. Paste the encrypted password above\n"
+                                        "4. Click Extract & decrypt\n\n"
+                                        "— Sent from PhantomBits"
+                                    )
 
-                                image_part = MIMEImage(result["png_bytes"], name="phantom_stego.png")
-                                msg.attach(image_part)
+                                    msg.attach(MIMEText(body, "plain"))
 
-                                with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
-                                    server.login(GMAIL_USER, GMAIL_APP_PASSWORD)
-                                    server.send_message(msg)
+                                    image_part = MIMEImage(
+                                        result["png_bytes"],
+                                        name="phantom_stego.png",
+                                    )
+                                    msg.attach(image_part)
 
-                                st.success(f"✅ Image + encrypted password sent to **{receiver_email}**!")
+                                    with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
+                                        server.login(GMAIL_USER, GMAIL_APP_PASSWORD)
+                                        server.send_message(msg)
+
+                                sent_to = receiver_email
+
                             except Exception as e:
-                                st.error(f"Failed to send email: {e}")
+                                error_msg = f"Failed to send email: {e}"
+
                 with col_cancel:
-                    if st.button("Cancel", use_container_width=True):
+                    if st.button(
+                        "Cancel",
+                        use_container_width=True,
+                        key="email_dialog_cancel",
+                    ):
                         st.session_state.show_email_dialog = False
                         st.rerun()
+
+                # Confirmation appears below both buttons at full dialog width
+                if sent_to:
+                    st.markdown(
+                        '<div class="pb-sent">'
+                        'Image & encrypted password sent to '
+                        f'<span class="pb-nowrap">{html.escape(sent_to)}</span>!'
+                        '</div>',
+                        unsafe_allow_html=True,
+                    )
+
+                elif error_msg:
+                    st.markdown(
+                        f'<div class="pb-fail">{html.escape(error_msg)}</div>',
+                        unsafe_allow_html=True,
+                    )
 
             if st.session_state.get("show_email_dialog", False):
                 email_dialog()
