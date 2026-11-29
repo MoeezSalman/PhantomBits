@@ -13,15 +13,13 @@ from pymongo.errors import DuplicateKeyError
 # ---------------------------------------------------------------------------
 # MongoDB connection
 # ---------------------------------------------------------------------------
-MONGODB_URI = (
-    "mongodb://moeezsalman246:1234567890@"
-    "ac-5ctfzjl-shard-00-00.slr01tl.mongodb.net:27017,"
-    "ac-5ctfzjl-shard-00-01.slr01tl.mongodb.net:27017,"
-    "ac-5ctfzjl-shard-00-02.slr01tl.mongodb.net:27017/"
-    "phantomBits?ssl=true&replicaSet=atlas-kgs04r-shard-0"
-    "&authSource=admin&retryWrites=true&w=majority"
-)
+import streamlit as st
 
+MONGODB_URI = st.secrets["mongodb"]["uri"]
+
+client = MongoClient(MONGODB_URI)
+db = client["phantomBits"]
+users_col = db["users"]
 client = MongoClient(MONGODB_URI)
 db = client["phantomBits"]
 users_col = db["users"]
