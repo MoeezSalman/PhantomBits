@@ -90,6 +90,7 @@ Add the Gmail credentials using the configuration keys expected by the applicati
 ```toml
 GMAIL_USER = "your_email@gmail.com"
 GMAIL_APP_PASSWORD = "your_gmail_app_password"
+uri = "MongoDB_Connection_String"
 ```
 
 Replace the example values with your actual Gmail credentials.
